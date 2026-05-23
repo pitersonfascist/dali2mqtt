@@ -248,6 +248,43 @@ namespace daliMQTT
         }
         return std::nullopt;
     }
+    static esp_err_t setDaliParamViaDtr(DaliAdapter& self, uint8_t shortAddr, uint8_t value, uint8_t storeCmd) {
+        esp_err_t res = self.sendCommand(
+            DALI_ADDRESS_TYPE_SPECIAL_CMD,
+            value,
+            DALI_SPECIAL_COMMAND_DATA_TRANSFER_REGISTER
+        );
+        if (res != ESP_OK) return res;
+        vTaskDelay(pdMS_TO_TICKS(CONFIG_DALI2MQTT_DALI_INTER_FRAME_DELAY_MS));
+        return self.sendCommand(DALI_ADDRESS_TYPE_SHORT, shortAddr, storeCmd, true);
+    }
+
+    esp_err_t DaliAdapter::setFadeTime(const uint8_t shortAddr, const uint8_t val) {
+        if (val > 15) return ESP_ERR_INVALID_ARG;
+        return setDaliParamViaDtr(*this, shortAddr, val, DALI_COMMAND_STORE_DTR_AS_FADE_TIME);
+    }
+
+    esp_err_t DaliAdapter::setFadeRate(const uint8_t shortAddr, const uint8_t val) {
+        if (val > 15) return ESP_ERR_INVALID_ARG;
+        return setDaliParamViaDtr(*this, shortAddr, val, DALI_COMMAND_STORE_DTR_AS_FADE_RATE);
+    }
+
+    esp_err_t DaliAdapter::setMinLevel(const uint8_t shortAddr, const uint8_t val) {
+        return setDaliParamViaDtr(*this, shortAddr, val, DALI_COMMAND_STORE_DTR_AS_MIN_LEVEL);
+    }
+
+    esp_err_t DaliAdapter::setMaxLevel(const uint8_t shortAddr, const uint8_t val) {
+        return setDaliParamViaDtr(*this, shortAddr, val, DALI_COMMAND_STORE_DTR_AS_MAX_LEVEL);
+    }
+
+    esp_err_t DaliAdapter::setPowerOnLevel(const uint8_t shortAddr, const uint8_t val) {
+        return setDaliParamViaDtr(*this, shortAddr, val, DALI_COMMAND_STORE_DTR_AS_POWER_ON_LEVEL);
+    }
+
+    esp_err_t DaliAdapter::setSystemFailureLevel(const uint8_t shortAddr, const uint8_t val) {
+        return setDaliParamViaDtr(*this, shortAddr, val, DALI_COMMAND_STORE_DTR_AS_SYSTEM_FAILURE_LEVEL);
+    }
+
     uint8_t DaliAdapter::initializeBus() {
         std::lock_guard lock(bus_mutex);
         ESP_LOGI(TAG, "Starting DALI commissioning process (unaddressed gear only)...");

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { api } from '../api';
+import DeviceConfigModal from './DeviceConfigModal.vue';
 
 interface DaliDevice {
   long_address: string;
@@ -22,6 +23,7 @@ interface DaliDevice {
 const devices = ref<DaliDevice[]>([]);
 const loading = ref(true);
 const currentTab = ref<'gear' | 'input'>('gear');
+const configDevice = ref<DaliDevice | null>(null);
 
 const getDeviceState = (d: DaliDevice) => {
   if (!d.available) return 'Offline';
@@ -57,6 +59,8 @@ onMounted(loadData);
 </script>
 
 <template>
+  <DeviceConfigModal :device="configDevice" @close="configDevice = null" />
+
   <article :aria-busy="loading">
     <div class="header-with-button">
       <h3>DALI Devices</h3>
@@ -91,6 +95,7 @@ onMounted(loadData);
           <th>State</th>
           <th>Level</th>
           <th>Details</th>
+          <th></th>
         </tr>
         </thead>
         <tbody>
@@ -120,6 +125,11 @@ onMounted(loadData);
               Fail: {{ d.fail_level }}
             </small>
             <small v-else class="muted">Loading info...</small>
+          </td>
+          <td>
+            <button class="outline secondary icon-button config-btn"
+                    title="Configure device parameters"
+                    @click="configDevice = d">⚙</button>
           </td>
         </tr>
         </tbody>
@@ -213,4 +223,5 @@ small {
 .empty-msg { text-align: center; padding: 2rem; color: var(--pico-muted-color); }
 .footer-note { margin-top: 1rem; text-align: right; }
 .muted { font-style: italic; }
+.config-btn { font-size: 1rem; padding: 0.15rem 0.5rem; }
 </style>

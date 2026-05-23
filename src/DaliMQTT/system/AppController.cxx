@@ -166,6 +166,13 @@ namespace daliMQTT
         mqtt.subscribe(config_set_topic);
         ESP_LOGI(TAG, "Subscribed to system config management: %s, %s", config_get_topic.c_str(), config_set_topic.c_str());
 
+        // base/config/device/+/params/get  and  base/config/device/+/params/set
+        std::string dev_params_get_topic = utils::stringFormat("%s/config/device/+/params/get", config.mqtt_base_topic.c_str());
+        std::string dev_params_set_topic = utils::stringFormat("%s/config/device/+/params/set", config.mqtt_base_topic.c_str());
+        mqtt.subscribe(dev_params_get_topic);
+        mqtt.subscribe(dev_params_set_topic);
+        ESP_LOGI(TAG, "Subscribed to device params: %s, %s", dev_params_get_topic.c_str(), dev_params_set_topic.c_str());
+
         // Re-publish per-device availability so HA sees each light as available.
         // The first availability publish happens during DALI init (before MQTT connected),
         // so those publishes are dropped. Since the sync task only publishes on change,

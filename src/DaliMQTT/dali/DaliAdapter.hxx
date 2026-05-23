@@ -46,6 +46,40 @@ namespace daliMQTT
         [[nodiscard]] std::optional<uint8_t> sendRaw(uint32_t data, uint8_t bits = 16, bool reply = true);
 
         /**
+         * @brief Sets the fade time for a device (stored as DTR → SET FADE TIME, sent twice).
+         * @param shortAddr Short address of the device.
+         * @param val Fade time code 0–15.
+         */
+        esp_err_t setFadeTime(uint8_t shortAddr, uint8_t val);
+
+        /**
+         * @brief Sets the fade rate for a device (stored as DTR → SET FADE RATE, sent twice).
+         * @param shortAddr Short address of the device.
+         * @param val Fade rate code 1–15.
+         */
+        esp_err_t setFadeRate(uint8_t shortAddr, uint8_t val);
+
+        /**
+         * @brief Sets the minimum level for a device.
+         */
+        esp_err_t setMinLevel(uint8_t shortAddr, uint8_t val);
+
+        /**
+         * @brief Sets the maximum level for a device.
+         */
+        esp_err_t setMaxLevel(uint8_t shortAddr, uint8_t val);
+
+        /**
+         * @brief Sets the power-on level for a device.
+         */
+        esp_err_t setPowerOnLevel(uint8_t shortAddr, uint8_t val);
+
+        /**
+         * @brief Sets the system failure level for a device.
+         */
+        esp_err_t setSystemFailureLevel(uint8_t shortAddr, uint8_t val);
+
+        /**
          * @brief Sets DT8 Color Temperature (Tc).
          */
         esp_err_t setDT8ColorTemp(dali_addressType_t addr_type, uint8_t addr, uint16_t mireds);

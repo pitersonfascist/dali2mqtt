@@ -12,6 +12,8 @@ namespace daliMQTT {
         uint8_t max_level{254};
         uint8_t power_on_level{254};            // Level after power cycle
         uint8_t system_failure_level{254};
+        uint8_t fade_time{7};                   // DALI fade time code (0-15)
+        uint8_t fade_rate{7};                   // DALI fade rate code (1-15)
 
         std::optional<uint8_t> device_type;     // Device Type
         std::optional<ColorFeatures> color;     // DT8 Fields

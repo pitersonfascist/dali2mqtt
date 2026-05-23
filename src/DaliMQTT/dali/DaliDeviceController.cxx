@@ -177,6 +177,8 @@ namespace daliMQTT
         cJSON_AddNumberToObject(root, "dev_max_level", dev_copy.max_level);
         cJSON_AddNumberToObject(root, "dev_power_on_level", dev_copy.power_on_level);
         cJSON_AddNumberToObject(root, "dev_system_failure_level", dev_copy.system_failure_level);
+        cJSON_AddNumberToObject(root, "dev_fade_time", dev_copy.fade_time);
+        cJSON_AddNumberToObject(root, "dev_fade_rate", dev_copy.fade_rate);
         cJSON_AddNumberToObject(root, "short_address", dev_copy.short_address);
 
         char* json_str = cJSON_PrintUnformatted(root);
@@ -712,6 +714,7 @@ namespace daliMQTT
         const auto max_opt = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, shortAddr, DALI_COMMAND_QUERY_MAX_LEVEL);
         const auto power_on_opt = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, shortAddr, DALI_COMMAND_QUERY_POWER_ON_LEVEL);
         const auto fail_opt = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, shortAddr, DALI_COMMAND_QUERY_SYSTEM_FAILURE_LEVEL);
+        const auto fade_opt = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, shortAddr, DALI_COMMAND_QUERY_FADE_TIME_FADE_RATE);
         const auto gtin_opt = dali.getGTIN(shortAddr);
         const auto dt_opt = dali.getDeviceType(shortAddr);
 
@@ -726,6 +729,11 @@ namespace daliMQTT
                     if (max_opt.has_value()) { g->max_level = *max_opt; changed = true; }
                     if (power_on_opt.has_value()) { g->power_on_level = *power_on_opt; changed = true; }
                     if (fail_opt.has_value()) { g->system_failure_level = *fail_opt; changed = true; }
+                    if (fade_opt.has_value()) {
+                        g->fade_time = (*fade_opt >> 4) & 0x0F;
+                        g->fade_rate = *fade_opt & 0x0F;
+                        changed = true;
+                    }
 
                     g->static_data_loaded = true;
                     if (changed) {
@@ -737,6 +745,26 @@ namespace daliMQTT
         }
         publishAttributes(longAddr);
     }
+    void DaliDeviceController::patchGearStaticParams(const DaliLongAddress_t longAddr, const GearStaticParams& params) {
+        {
+            std::lock_guard<std::mutex> lock(m_devices_mutex);
+            if (!m_devices.contains(longAddr)) return;
+            auto* g = std::get_if<ControlGear>(&m_devices[longAddr]);
+            if (!g) return;
+
+            if (params.fade_time.has_value())          g->fade_time             = *params.fade_time;
+            if (params.fade_rate.has_value())          g->fade_rate             = *params.fade_rate;
+            if (params.min_level.has_value())          g->min_level             = *params.min_level;
+            if (params.max_level.has_value())          g->max_level             = *params.max_level;
+            if (params.power_on_level.has_value())     g->power_on_level        = *params.power_on_level;
+            if (params.system_failure_level.has_value()) g->system_failure_level = *params.system_failure_level;
+
+            m_nvs_dirty = true;
+            m_last_nvs_change_ts = esp_timer_get_time() / 1000;
+        }
+        publishAttributes(longAddr);
+    }
+
     void DaliDeviceController::pollSingleDevice(const uint8_t shortAddr) {
         DaliLongAddress_t longAddr = 0;
         bool known_device = false;

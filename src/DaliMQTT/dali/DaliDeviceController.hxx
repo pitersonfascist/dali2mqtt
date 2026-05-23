@@ -73,6 +73,21 @@ namespace daliMQTT
          */
         void republishAllAvailability() const;
 
+        struct GearStaticParams {
+            std::optional<uint8_t> fade_time;
+            std::optional<uint8_t> fade_rate;
+            std::optional<uint8_t> min_level;
+            std::optional<uint8_t> max_level;
+            std::optional<uint8_t> power_on_level;
+            std::optional<uint8_t> system_failure_level;
+        };
+
+        /**
+         * @brief Applies a partial update of static parameters to the in-memory gear cache
+         *        and triggers NVS save + MQTT attributes republish.
+         */
+        void patchGearStaticParams(DaliLongAddress_t longAddr, const GearStaticParams& params);
+
 
     private:
         DaliDeviceController() = default;

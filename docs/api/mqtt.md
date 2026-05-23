@@ -135,3 +135,62 @@ Trigger a full bus scan.
   "state": "add"
 }
 ```
+
+---
+
+## Per-Device Parameter Configuration
+
+### Read Device Parameters
+Requests a live read of all standard DALI parameters for a specific device.
+The bridge queries the bus and publishes the result to the response topic below.
+
+**Topic:** `{base}/config/device/{long_addr}/params/get`
+**Payload:** `{}` (empty object or any JSON)
+
+**Response Topic:** `{base}/config/device/{long_addr}/params`
+**Response Payload:**
+```json
+{
+  "fade_time": 7,
+  "fade_rate": 7,
+  "min_level": 1,
+  "max_level": 254,
+  "power_on_level": 254,
+  "system_failure_level": 0,
+  "supports_tc": true,
+  "supports_rgb": false
+}
+```
+
+::: tip
+`fade_time` is a code 0–15 (see IEC 62386-102 Table 12 for ms values).
+`fade_rate` is a code 0–15 (see IEC 62386-102 Table 13).
+Fields `supports_tc` / `supports_rgb` are only present for DT8 devices.
+:::
+
+### Write Device Parameters
+Writes one or more parameters to the device. Only fields present in the payload are written.
+
+**Topic:** `{base}/config/device/{long_addr}/params/set`
+**Payload:**
+```json
+{
+  "fade_time": 5,
+  "fade_rate": 7,
+  "min_level": 1,
+  "max_level": 254,
+  "power_on_level": 254,
+  "system_failure_level": 0
+}
+```
+
+All fields are optional — include only those you wish to change.
+
+| Field | Range | Notes |
+|-------|-------|-------|
+| `fade_time` | 0–15 | 0 = no fade |
+| `fade_rate` | 0–15 | 0 = no fade |
+| `min_level` | 0–254 | |
+| `max_level` | 0–254 | |
+| `power_on_level` | 0–255 | 255 = restore last level |
+| `system_failure_level` | 0–255 | 255 = restore last level |

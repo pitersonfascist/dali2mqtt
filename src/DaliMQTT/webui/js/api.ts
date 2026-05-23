@@ -79,6 +79,12 @@ export const api = {
     async getDaliScene(sceneId: number) {
         return await apiClient.get(`/api/dali/scenes?id=${sceneId}`);
     },
+    async getDaliDeviceParams(longAddr: string) {
+        return await apiClient.get(`/api/dali/device/params?addr=${longAddr}`);
+    },
+    async saveDaliDeviceParams(longAddr: string, params: Record<string, number>) {
+        return await apiClient.post('/api/dali/device/params', { addr: longAddr, ...params });
+    },
     async triggerSystemOta(url?: string) {
         return await apiClient.post('/api/ota/pull', { url });
     },

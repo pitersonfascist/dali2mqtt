@@ -21,6 +21,12 @@ set(MODULE_DIRS
         mqtt
 )
 
+# Re-run CMake when source files are added or removed in any module directory.
+foreach(DIR IN LISTS MODULE_DIRS)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/${DIR}")
+endforeach()
+
 set(PROJECT_SOURCES "")
 foreach(DIR IN LISTS MODULE_DIRS)
     file(GLOB_RECURSE DIR_SRCS

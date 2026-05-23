@@ -4,6 +4,7 @@
 #include "system/ConfigManager.hxx"
 #include "mqtt/MQTTClient.hxx"
 #include "dali/DaliDeviceController.hxx"
+#include "dali/DaliAdapter.hxx"
 #include "dali/DaliGroupManagement.hxx"
 #include "dali/DaliSceneManagement.hxx"
 #include "utils/DaliLongAddrConversions.hxx"
@@ -534,6 +535,88 @@ namespace daliMQTT {
             g_mqtt_bus_busy = false;
         }
     }
+    // Handles: config/device/{long_addr}/params/get
+    // Reads all standard params live from bus and publishes to config/device/{addr}/params
+    static void handleDeviceParamsGet(const std::string_view long_addr_str) {
+        const auto long_addr_opt = utils::stringToLongAddress(std::string(long_addr_str));
+        if (!long_addr_opt) return;
+
+        const auto short_addr_opt = DaliDeviceController::Instance().getShortAddress(*long_addr_opt);
+        if (!short_addr_opt) return;
+        const uint8_t sa = *short_addr_opt;
+
+        auto& dali = DaliAdapter::Instance();
+        const auto min_opt  = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, sa, DALI_COMMAND_QUERY_MIN_LEVEL);
+        const auto max_opt  = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, sa, DALI_COMMAND_QUERY_MAX_LEVEL);
+        const auto pon_opt  = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, sa, DALI_COMMAND_QUERY_POWER_ON_LEVEL);
+        const auto sfl_opt  = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, sa, DALI_COMMAND_QUERY_SYSTEM_FAILURE_LEVEL);
+        const auto fade_opt = dali.sendQuery(DALI_ADDRESS_TYPE_SHORT, sa, DALI_COMMAND_QUERY_FADE_TIME_FADE_RATE);
+
+        cJSON* root = cJSON_CreateObject();
+        if (min_opt)  cJSON_AddNumberToObject(root, "min_level",            *min_opt);
+        if (max_opt)  cJSON_AddNumberToObject(root, "max_level",            *max_opt);
+        if (pon_opt)  cJSON_AddNumberToObject(root, "power_on_level",       *pon_opt);
+        if (sfl_opt)  cJSON_AddNumberToObject(root, "system_failure_level", *sfl_opt);
+        if (fade_opt) {
+            cJSON_AddNumberToObject(root, "fade_time", (*fade_opt >> 4) & 0x0F);
+            cJSON_AddNumberToObject(root, "fade_rate", *fade_opt & 0x0F);
+        }
+
+        const auto devices = DaliDeviceController::Instance().getDevices();
+        if (const auto it = devices.find(*long_addr_opt); it != devices.end()) {
+            if (const auto* gear = std::get_if<ControlGear>(&it->second); gear && gear->color.has_value()) {
+                cJSON_AddBoolToObject(root, "supports_tc",  gear->color->supports_tc);
+                cJSON_AddBoolToObject(root, "supports_rgb", gear->color->supports_rgb);
+            }
+        }
+
+        char* payload = cJSON_PrintUnformatted(root);
+        cJSON_Delete(root);
+        if (!payload) return;
+
+        const auto config = ConfigManager::Instance().getConfig();
+        const std::string out_topic = utils::stringFormat(
+            "%s/config/device/%s/params", config.mqtt_base_topic.c_str(), std::string(long_addr_str).c_str());
+        MQTTClient::Instance().publish(out_topic, payload, 0, false);
+        free(payload);
+    }
+
+    // Handles: config/device/{long_addr}/params/set
+    // Writes fields present in JSON payload to the device and updates in-memory cache.
+    static void handleDeviceParamsSet(const std::string_view long_addr_str, const std::string& data) {
+        const auto long_addr_opt = utils::stringToLongAddress(std::string(long_addr_str));
+        if (!long_addr_opt) return;
+
+        const auto short_addr_opt = DaliDeviceController::Instance().getShortAddress(*long_addr_opt);
+        if (!short_addr_opt) return;
+        const uint8_t sa = *short_addr_opt;
+
+        cJSON* root = cJSON_Parse(data.c_str());
+        if (!cJSON_IsObject(root)) { cJSON_Delete(root); return; }
+
+        auto& dali = DaliAdapter::Instance();
+        DaliDeviceController::GearStaticParams patch;
+
+        auto try_write = [&](const char* key, auto setter, auto& patch_field, uint8_t min_v, uint8_t max_v) {
+            const cJSON* item = cJSON_GetObjectItem(root, key);
+            if (!cJSON_IsNumber(item)) return;
+            const int v = item->valueint;
+            if (v < min_v || v > max_v) return;
+            if (setter(sa, static_cast<uint8_t>(v)) == ESP_OK)
+                patch_field = static_cast<uint8_t>(v);
+        };
+
+        try_write("fade_time",            [&dali](uint8_t a, uint8_t v){ return dali.setFadeTime(a,v); },           patch.fade_time,            0, 15);
+        try_write("fade_rate",            [&dali](uint8_t a, uint8_t v){ return dali.setFadeRate(a,v); },           patch.fade_rate,            0, 15);
+        try_write("min_level",            [&dali](uint8_t a, uint8_t v){ return dali.setMinLevel(a,v); },           patch.min_level,            0, 254);
+        try_write("max_level",            [&dali](uint8_t a, uint8_t v){ return dali.setMaxLevel(a,v); },           patch.max_level,            0, 254);
+        try_write("power_on_level",       [&dali](uint8_t a, uint8_t v){ return dali.setPowerOnLevel(a,v); },       patch.power_on_level,       0, 255);
+        try_write("system_failure_level", [&dali](uint8_t a, uint8_t v){ return dali.setSystemFailureLevel(a,v); }, patch.system_failure_level, 0, 255);
+
+        cJSON_Delete(root);
+        DaliDeviceController::Instance().patchGearStaticParams(*long_addr_opt, patch);
+    }
+
     void MQTTCommandHandler::handle(const std::string &topic, const std::string &data) {
         ESP_LOGD(TAG, "MQTT Rx: %s -> %s", topic.c_str(), data.c_str());
 
@@ -567,6 +650,12 @@ namespace daliMQTT {
                     handleScanCommand();
                 } else if (parts[2] == "initialize") {
                     handleInitializeCommand();
+                }
+            } else if (parts.size() == 5 && parts[1] == "device" && parts[3] == "params") {
+                if (parts[4] == "get") {
+                    handleDeviceParamsGet(parts[2]);
+                } else if (parts[4] == "set") {
+                    handleDeviceParamsSet(parts[2], data);
                 }
             } else if (parts.size() > 2 && parts[1] == "discovery" && parts[2] == "publish") {
                 AppController::Instance().publishHAMqttDiscovery();

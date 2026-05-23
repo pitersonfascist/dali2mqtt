@@ -63,6 +63,8 @@ namespace daliMQTT
                 dev.max_level = record.max_level;
                 dev.power_on_level = record.power_on_level;
                 dev.system_failure_level = record.system_failure_restore_level;
+                dev.fade_time = record.fade_time;
+                dev.fade_rate = record.fade_rate;
                 if (dev.device_type.has_value() || !dev.gtin.empty()) {
                     dev.static_data_loaded = true;
                 }
@@ -112,6 +114,8 @@ namespace daliMQTT
                 record.max_level = gear->max_level;
                 record.power_on_level = gear->power_on_level;
                 record.system_failure_restore_level = gear->system_failure_level;
+                record.fade_time = gear->fade_time;
+                record.fade_rate = gear->fade_rate;
             }
             mappings.push_back(record);
         }

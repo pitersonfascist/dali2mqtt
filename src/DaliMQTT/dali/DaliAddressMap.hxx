@@ -17,8 +17,8 @@ namespace daliMQTT {
             uint8_t power_on_level;
             uint8_t system_failure_restore_level;
             bool supports_tc;
-            uint8_t _padding;
-            uint8_t _padding_2;
+            uint8_t fade_time;
+            uint8_t fade_rate;
     };
 
     class DaliAddressMap {
